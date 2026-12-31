@@ -1,0 +1,109 @@
+#!/usr/bin/env bash
+# SPDX-FileCopyrightText: 2026 Abyssinian Systems
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# Downloads and builds x264, OpenH264, FFmpeg and MLT for the engine spike, with every optional
+# dependency named on or off (hadal ADR-042).
+#
+# Usage: build-engines WORK_DIR [linux|windows]
+#
+# Installs into WORK_DIR/linux or WORK_DIR/windows. `windows` cross-compiles with MinGW-w64 on Linux.
+# Needs nasm, cmake, ninja, pkg-config and a C++ compiler, or gcc-mingw-w64-x86-64-posix and g++.
+set -euo pipefail
+
+mkdir -p "${1:?usage: build-engines WORK_DIR [linux|windows]}"
+work=$(cd "$1" && pwd)
+os=${2:-linux}
+prefix="$work/$os"
+src="$work/src-$os"
+mkdir -p "$work/dl" "$src" "$prefix/lib/pkgconfig"
+
+fetch() { # url sha name
+  local file="$work/dl/$3.tar"
+  [ -f "$file" ] || curl -sSfL -o "$file" "$1"
+  [ "$(sha256sum "$file" | cut -d' ' -f1)" = "$2" ] || { echo "checksum mismatch: $file" >&2; exit 1; }
+  mkdir -p "$src/$3" && tar -xf "$file" -C "$src/$3" --strip-components 1
+}
+step() { # name: true when this part is not built yet
+  [ ! -f "$prefix/.$1" ] || return 1
+  echo "== $1 ($os)"
+}
+done_with() { touch "$prefix/.$1"; }
+
+export PKG_CONFIG_LIBDIR="$prefix/lib/pkgconfig"
+case "$os" in
+  linux) cmake=() x264_host=() ff=() ;;
+  windows)
+    t=x86_64-w64-mingw32
+    x264_host=(--host="$t" --cross-prefix="$t-")
+    ff=(--target-os=mingw32 --arch=x86_64 --cross-prefix="$t-" --cc="$t-gcc-posix" --cxx="$t-g++-posix"
+      --pkg-config=pkg-config --enable-w32threads --enable-mediafoundation --extra-ldflags=-static-libgcc)
+    cmake=(-DCMAKE_SYSTEM_NAME=Windows -DCMAKE_SYSTEM_PROCESSOR=x86_64 -DCMAKE_C_COMPILER="$t-gcc-posix"
+      -DCMAKE_CXX_COMPILER="$t-g++-posix" -DCMAKE_RC_COMPILER="$t-windres" -DCMAKE_PREFIX_PATH="$prefix"
+      -DCMAKE_FIND_ROOT_PATH="$prefix;/usr/$t" -DCMAKE_FIND_ROOT_PATH_MODE_PROGRAM=NEVER)
+    export CC="$t-gcc-posix"
+    ;;
+  *) echo "unknown system: $os" >&2; exit 2 ;;
+esac
+cmake_build() { # name options...
+  local name=$1; shift
+  cmake -G Ninja -S "$src/$name" -B "$src/$name/_build" -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX="$prefix" \
+    -DCMAKE_INSTALL_LIBDIR=lib -DCMAKE_POLICY_VERSION_MINIMUM=3.5 "${cmake[@]}" "$@"
+  ninja -C "$src/$name/_build" install
+}
+
+# H.264 encoder, GPL-2.0-or-later. The commit at the head of the stable branch on 2026-12-31.
+if step x264; then
+  fetch https://code.videolan.org/videolan/x264/-/archive/b35605ace3ddf7c1a5d67a2eb553f034aef41d55/x264-b35605ace3ddf7c1a5d67a2eb553f034aef41d55.tar.gz \
+    cd71a7515b0e9a012e1ac9b1f8415bebcaf6fc97d4db32286642ac4c0fbe24f9 x264
+  (cd "$src/x264" && ./configure --prefix="$prefix" --enable-static --enable-pic --disable-cli --disable-opencl "${x264_host[@]}" &&
+    make -j"$(nproc)" install)
+  done_with x264
+fi
+
+# H.264 encoder and decoder, BSD-2-Clause. Its decoder also checks the exports.
+if [ "$os" = linux ] && step openh264; then
+  fetch https://github.com/cisco/openh264/archive/refs/tags/v2.6.0.tar.gz \
+    558544ad358283a7ab2930d69a9ceddf913f4a51ee9bf1bfb9e377322af81a69 openh264
+  make -C "$src/openh264" -j"$(nproc)" PREFIX="$prefix" BUILDTYPE=Release install-static h264dec
+  done_with openh264
+fi
+
+# On: x264 and, on Linux, OpenH264; on Windows the system's own encoder (Media Foundation).
+# Off: everything else FFmpeg would pick up by itself, network, devices, programs. Never --enable-nonfree.
+if step ffmpeg; then
+  fetch https://ffmpeg.org/releases/ffmpeg-9.1.tar.xz \
+    1a4d394ae63d190a526cd052eb4415c156b5c5e2df37efab41a7de0b8fde2433 ffmpeg
+  [ "$os" = windows ] || ff+=(--enable-libopenh264 --enable-pthreads)
+  (cd "$src/ffmpeg" && ./configure --prefix="$prefix" --disable-autodetect --disable-static --enable-shared --enable-gpl \
+    --enable-libx264 --disable-doc --disable-programs --disable-network --disable-avdevice \
+    --pkg-config-flags=--static "${ff[@]}" &&
+    make -j"$(nproc)" install)
+  done_with ffmpeg
+fi
+
+# MLT needs these two on Windows only: dlfcn-win32 (MIT) and win-iconv (public domain).
+if [ "$os" = windows ] && step winlibs; then
+  fetch https://github.com/dlfcn-win32/dlfcn-win32/archive/refs/tags/v1.4.2.tar.gz f61a874bc9163ab488accb364fd681d109870c86e8071f4710cbcdcbaf9f2565 dlfcn
+  fetch https://github.com/win-iconv/win-iconv/archive/refs/tags/v0.0.10.tar.gz 58493387c7c9c70d61e711ec2feec5db0a59d164556642d2b427dde4ef756bc1 iconv
+  cmake_build dlfcn -DBUILD_SHARED_LIBS=ON -DBUILD_TESTS=OFF
+  cmake_build iconv -DBUILD_SHARED=ON -DBUILD_STATIC=OFF -DBUILD_EXECUTABLE=OFF -DBUILD_TEST=OFF
+  # MLT looks for the thread library next to iconv.
+  cp "/usr/$t/lib/libpthread.dll.a" "$prefix/lib/"
+  done_with winlibs
+fi
+
+# On: the core and avformat modules, both LGPL-2.1-or-later. GPL and GPL3 off drops the modules under
+# those licences, xine among them. The rest is off by name.
+if step mlt; then
+  fetch https://github.com/mltframework/mlt/archive/refs/tags/v7.42.0.tar.gz \
+    af769f988d13fba24404d280d4c435289772a25586468cf8cdc6f47a01e25ff7 mlt
+  off=(GPL GPL3 USE_AVDEVICE MOD_DECKLINK MOD_FREI0R MOD_GDK MOD_GLAXNIMATE_QT6 MOD_JACKRACK USE_LADSPA USE_LV2 USE_VST2
+    MOD_KDENLIVE MOD_MOVIT MOD_NDI MOD_NORMALIZE MOD_OLDFILM MOD_OPENCV MOD_OPENFX MOD_PLACEBO MOD_PLUS MOD_PLUSGPL MOD_QT6
+    MOD_RESAMPLE MOD_RTAUDIO MOD_RUBBERBAND MOD_RNNOISE MOD_SDL1 MOD_SDL2 MOD_SOX MOD_SPATIALAUDIO MOD_VIDSTAB
+    MOD_VORBIS MOD_XINE MOD_XML CLANG_FORMAT BUILD_TESTING BUILD_DOCS BUILD_TESTS_WITH_QT6)
+  off=("${off[@]/#/-D}"); off=("${off[@]/%/=OFF}")
+  # MLT wants SDL2 for its own player even with the modules off, and passes iconv a pointer win-iconv calls const.
+  cmake_build mlt -DMOD_AVFORMAT=ON "${off[@]}" -DCMAKE_DISABLE_FIND_PACKAGE_SDL2=ON -DCMAKE_C_FLAGS="-DICONV_CONST= -DMELT_NOSDL"
+  done_with mlt
+fi
