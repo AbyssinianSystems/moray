@@ -1,0 +1,23 @@
+# SPDX-FileCopyrightText: 2026 Abyssinian Systems
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Manifest for Moray's video adapter: hadal's video.toml under a name of its own, since Hadal's folder may
+# hold an adapter of another version. Copied next to the binary.
+format = 1
+id = "moray.adapter.video"
+adapter = "moray-adapter-video"
+port = "video"
+port_version = "1.0.0"
+engine = "ffmpeg"
+engine_licence = "GPL-2.0-or-later"
+program = "moray-adapter-video"
+args = []
+
+[limits]
+# As in hadal: about 3 GiB for open files and as much for an export. Linux counts reserved addresses too,
+# and every decoder thread reserves far more than it uses.
+memory_mb = 16384
+processes = 1
+
+[declared]
+network = false
+folders = []

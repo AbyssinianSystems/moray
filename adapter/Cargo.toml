@@ -1,0 +1,19 @@
+# SPDX-FileCopyrightText: 2026 Abyssinian Systems
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+[package]
+name = "moray-adapter-video"
+description = "Moray's video engine: hadal's video adapter, from the revision that Moray pins"
+version = "0.1.0"
+edition = "2024"
+license = "GPL-3.0-or-later"
+publish = false
+
+[lints]
+workspace = true
+
+# The revision of the root Cargo.toml.
+[dependencies]
+abyss-hadal-adapter-video = { git = "https://github.com/AbyssinianSystems/hadal", rev = "1dd4414d1926000063060a62b47e42d65641c73e" }
+abyss-hadal-port-video = { git = "https://github.com/AbyssinianSystems/hadal", rev = "1dd4414d1926000063060a62b47e42d65641c73e" }
+port-harness = { git = "https://github.com/AbyssinianSystems/hadal", rev = "1dd4414d1926000063060a62b47e42d65641c73e" }

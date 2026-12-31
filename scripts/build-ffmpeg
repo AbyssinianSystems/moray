@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+# SPDX-FileCopyrightText: 2026 Abyssinian Systems
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# Builds the FFmpeg behind Moray's video engine, with the script of the hadal revision that Cargo.toml pins.
+# Usage: scripts/build-ffmpeg [DIR]   (default: target/engines/ffmpeg; for another set HADAL_FFMPEG=DIR when building)
+# It needs what hadal's script says it needs. Up to date: it does nothing.
+set -euo pipefail
+repo=$(cd "$(dirname "$0")/.." && pwd)
+# Cargo checks the whole of hadal out to build one crate of it.
+adapter=$(cd "$repo" && cargo metadata --locked --format-version 1 | tr -d '\r' |
+  grep -o '"manifest_path":"[^"]*abyss-hadal-adapter-video[^"]*"' | head -n 1 | cut -d'"' -f4 | sed 's|\\\\|/|g')
+[ -n "$adapter" ] || { echo "build-ffmpeg: Cargo.toml names no abyss-hadal-adapter-video" >&2; exit 1; }
+exec bash "$(dirname "$adapter")/../../scripts/build-ffmpeg" "${1:-$repo/target/engines/ffmpeg}"
