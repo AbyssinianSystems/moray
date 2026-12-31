@@ -98,7 +98,7 @@ fn a_file_that_opens_slowly_does_not_end_it() {
     // Hadal itself opens no pipes, so here it is the film in the timeline.
     let document = dir.path().join("document.otio");
     let text = std::fs::read_to_string(&otio).unwrap();
-    std::fs::write(&document, text.replace("one.mp4", pipe("other.mp4").file_name().unwrap().to_str().unwrap())).unwrap();
+    std::fs::write(&document, text.replace("\"one.mp4\"", &format!("{:?}", pipe("other.mp4")))).unwrap();
     let late = |e: Result<String, String>| assert!(e.as_ref().is_err_and(|e| e.contains("try again")), "{e:?}");
     late(run("moray.add_clip", &[("path", path(&clip))]));
     late(run("moray.import_timeline", &[("path", path(&timeline))]));

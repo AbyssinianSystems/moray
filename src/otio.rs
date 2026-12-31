@@ -11,7 +11,7 @@
 use crate::edit::{Clip, Edit, Kind, Media, TRACKS, Track};
 use crate::time::{frames_in, parse_rate, per_second, rate_near, rate_of, shift};
 use abyss_hadal_port_video::{MAX_FRAMES, MAX_RATE, MAX_TIME, Rate, SAMPLE_RATES, Time, Timeline};
-use percent_encoding::percent_decode_str;
+use percent_encoding::{AsciiSet, NON_ALPHANUMERIC, percent_decode_str, utf8_percent_encode};
 use serde_json::{Value, json};
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::path::{Path, PathBuf};
@@ -20,6 +20,9 @@ use url::Url;
 
 /// A larger file is no timeline.
 const MAX_BYTES: u64 = 64 << 20;
+
+/// What a file's name has as `%20` and the like in a URL.
+const NOT_IN_A_NAME: &AsciiSet = &NON_ALPHANUMERIC.remove(b'-').remove(b'.').remove(b'_').remove(b'~');
 
 fn time(t: Time) -> Value {
     json!({"OTIO_SCHEMA": "RationalTime.1", "value": t.value as f64, "rate": per_second(t.rate)})
@@ -31,6 +34,14 @@ fn range(start: Time, length: Time) -> Value {
 
 /// The timeline of a document as a file called `name`.
 pub fn write(edit: &Edit, name: &str) -> Result<String, String> {
+    let mut names = BTreeMap::new();
+    for (_, c) in edit.clips() {
+        let path = &c.media.path;
+        if names.insert(c.media.name(), path).is_some_and(|other| other != path) {
+            let name = c.media.name();
+            return Err(format!("two of its media files are called “{name}”, and a timeline file only names them, without their folders"));
+        }
+    }
     let frames = |n: u64| Time::new(n as i64, edit.rate);
     let track = |kind: Kind, n: usize, clips: &Track| -> Result<Value, String> {
         let mut children = vec![];
@@ -53,7 +64,7 @@ pub fn write(edit: &Edit, name: &str) -> Result<String, String> {
                 "OTIO_SCHEMA": "Clip.2",
                 "name": c.media.path.file_stem().unwrap_or_default().to_string_lossy(),
                 "source_range": range(from, frames(end - cut)),
-                "media_references": {"DEFAULT_MEDIA": reference(&c.media, kind)?},
+                "media_references": {"DEFAULT_MEDIA": reference(&c.media, kind)},
                 "active_media_reference_key": "DEFAULT_MEDIA",
             }));
             if let Some(n) = next {
@@ -87,12 +98,12 @@ pub fn write(edit: &Edit, name: &str) -> Result<String, String> {
     Ok(serde_json::to_string_pretty(&all).expect("a timeline serialises") + "\n")
 }
 
-fn reference(media: &Media, kind: Kind) -> Result<Value, String> {
-    let path = std::path::absolute(&media.path).map_err(|e| format!("{}: {e}", media.path.display()))?;
-    let url = Url::from_file_path(&path).map_err(|()| format!("{} has no URL", path.display()))?;
+/// Without the folder: an export carries no source paths (hadal ADR-045).
+fn reference(media: &Media, kind: Kind) -> Value {
     let length = if kind == Kind::Video { media.video } else { media.sound.or(media.video) };
     let available = length.map(|l| range(Time::new(0, l.rate), l));
-    Ok(json!({"OTIO_SCHEMA": "ExternalReference.1", "target_url": url.as_str(), "available_range": available}))
+    let url = utf8_percent_encode(&media.name(), NOT_IN_A_NAME).to_string();
+    json!({"OTIO_SCHEMA": "ExternalReference.1", "target_url": url, "available_range": available})
 }
 
 fn schema(v: &Value) -> &str {
@@ -153,7 +164,7 @@ fn media_of(clip: &Value, folder: Option<&Path>, ours: Rate) -> Result<(PathBuf,
             let as_is = folder.join(&path);
             // Programs that write it as a URL have `%20` for a space.
             let decoded = percent_decode_str(target).decode_utf8().map(|name| folder.join(&*name));
-            decoded.ok().filter(|p| !as_is.exists() && p.exists()).unwrap_or(as_is)
+            decoded.ok().filter(|_| !as_is.exists()).unwrap_or(as_is)
         }
         // Hadal copies an opened file into the saved document, where the names would mean something else.
         (false, None) => {
@@ -412,7 +423,8 @@ mod tests {
         e.unlink(third).unwrap();
         e.trim(third, Some(101), None).unwrap();
         let text = write(&e, "Test").unwrap();
-        let read = back(&text, false).unwrap();
+        assert!(!text.contains("moray films") && text.contains("\"b%20%231.mp4\""), "{text}");
+        let read = back(&text, true).unwrap();
         assert_eq!(plain(&read), plain(&e));
         assert_eq!((read.size, read.rate, read.sample_rate, read.left_out.len()), (e.size, e.rate, e.sample_rate, 0));
         assert_eq!(write(&read, "Test").unwrap(), text);
@@ -464,6 +476,16 @@ mod tests {
     }
 
     #[test]
+    fn two_files_with_one_name_are_not_mixed_up() {
+        let mut e = Edit::new((128, 64), NTSC, 48_000);
+        for path in ["a/x.mp4", "a/x.mp4", "b/x.mp4"] {
+            assert!(write(&e, "x").is_ok());
+            e.add(Arc::new(media(&folder().join(path))), (Kind::Video, 0), None, true).unwrap();
+        }
+        assert!(write(&e, "x").unwrap_err().contains("called “x.mp4”"));
+    }
+
+    #[test]
     fn a_relative_name_can_be_a_url() {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("t.otio");
@@ -489,7 +511,7 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("t.otio");
         std::fs::write(&path, write(&e, "x").unwrap()).unwrap();
-        assert_eq!(plain(&read(&path, false, |p| Ok(long(p)), |s| s).unwrap()), plain(&e));
+        assert_eq!(plain(&read(&path, true, |p| Ok(long(p)), |s| s).unwrap()), plain(&e));
     }
 
     /// Hadal gives a command 5 s. Compared piece by piece, this many took minutes.
@@ -505,7 +527,7 @@ mod tests {
         }
         let text = write(&e, "x").unwrap();
         let began = std::time::Instant::now();
-        let read = back(&text, false).unwrap();
+        let read = back(&text, true).unwrap();
         assert!(began.elapsed() < std::time::Duration::from_secs(3), "{:?}", began.elapsed());
         let ids: HashMap<_, usize> = read.clips().fold(HashMap::new(), |mut all, (_, c)| {
             *all.entry(c.link.expect("linked")).or_default() += 1;
