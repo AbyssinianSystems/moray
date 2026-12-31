@@ -4,9 +4,9 @@ Issue #2. Run on 2026-12-31 with MLT 7.42.0, FFmpeg 9.1, x264 (stable branch, co
 
 ## Verdict
 
-Both can carry Moray 0.1. Both got every picture and every sound sample of the test timeline right, on Linux and in the Windows build.
+Both can carry Moray 0.1. Both got every picture and every sound sample of the test timeline right, on Linux and on Windows.
 
-**Recommended: FFmpeg's libraries with our own timeline in Rust.** The pick is Rihoj's.
+**Picked: FFmpeg's libraries with our own timeline in Rust.** Rihoj chose it on 2026-12-31, as this report recommended.
 
 | | MLT | FFmpeg and our own timeline |
 | --- | --- | --- |
@@ -45,7 +45,7 @@ The engine sits behind a port, so the other one can replace it later.
 
 ## Results
 
-Cloud machine, 4 virtual cores, no GPU, engines in process. A desktop should be faster; none of this has been measured on one. The clips are made up: 1080p at 40 Mbit/s and 4K at 160 Mbit/s, H.264 with B-frames and a key frame each second. One long clip has a key frame every 250 pictures.
+All times are from Linux unless a table says Windows. Cloud machine, 4 virtual cores, no GPU, engines in process. A desktop should be faster; none of this has been measured on one. The clips are made up: 1080p at 40 Mbit/s and 4K at 160 Mbit/s, H.264 with B-frames and a key frame each second. One long clip has a key frame every 250 pictures.
 
 ### Cuts, trims and crossfades
 
@@ -84,7 +84,7 @@ All landed on the right frame. MLT jumps to two seconds before the wanted pictur
 | Longest wait for a picture | 1431 ms | 81 ms |
 | Peak memory | 413 MB | 408 MB |
 
-The player waits when a picture is missing, so a slow engine shows as a stall and not as a dropped picture. Getting clips ready early works for MLT too at plain cuts. It stalls where the upper track ends: MLT also asks the covered clip for frames, so that clip cannot be moved ahead meanwhile. The same case in Wine had no stall, so the 0.9 s depends on timing.
+The player waits when a picture is missing, so a slow engine shows as a stall and not as a dropped picture. Getting clips ready early works for MLT too at plain cuts. It stalls where the upper track ends: MLT also asks the covered clip for frames, so that clip cannot be moved ahead meanwhile. The same case in Wine had no stall, so the 0.9 s depends on timing. Real Windows had more of them: see "Systems".
 
 ### Export
 
@@ -137,14 +137,30 @@ H.264 is also covered by patents, whichever encoder is used. Cisco covers the fe
 | System | Build | Cases |
 | --- | --- | --- |
 | Linux | passes, about 5 minutes on 4 cores | all pass |
-| Windows | passes, cross-built with MinGW-w64 | all pass in Wine |
+| Windows | passes, cross-built with MinGW-w64 | every picture and sound right, in Wine and on Windows Server 2025; pictures shown late in the playback case, see below |
 | macOS | not tried | |
+
+The Windows run was on GitHub's `windows-2025` machine, [once, on 2026-12-31](https://github.com/AbyssinianSystems/moray/actions/runs/52938652543). It is slower than the Linux one, so compare the two engines, not the two systems:
+
+| Windows | MLT | Our own |
+| --- | --- | --- |
+| Decode 1080p / 4K | 79 / 24 frames/s | 126 / 30 frames/s |
+| Jump, 1080p (p50 / p99) | 508 / 716 ms | 131 / 243 ms |
+| Jump, 4K (p50 / p99) | 1381 / 3037 ms | 579 / 1181 ms |
+| Jump, key frames 250 apart (p50 / p99) | 1280 / 2026 ms | 966 / 1958 ms |
+| Next picture after an edit (p50 / p99) | 704 / 1407 ms | 115 / 338 ms |
+| Playback: stalls | 1.5 s | 0 |
+| Playback: late pictures, of 1800 | 64 | 24 |
+| Playback: dropped pictures, picture to sound gap | 0, 0 ms | 0, 0 ms |
+| Export, x264 | 21 frames/s | 24 frames/s |
+
+Late means shown more than 11 ms after its time. Our own engine had every picture ready, since no sound was missing, so its 24 come from the test player waking up late. Why it did was not looked into.
 
 MLT needed four extra steps to cross-build for Windows (`build-engines`). FFmpeg needed none beyond its own thread option.
 
 ## Not tested
 
-- Real Windows. Wine runs the same program and libraries, but it is not Windows.
+- A Windows desktop. The Windows run was on a shared server without a graphics card. OpenH264 and memory use were not measured there.
 - Footage from real cameras and phones: HEVC, 10-bit, HDR, changing frame rates, rotated or interlaced video.
 - Decoding and encoding on a graphics card.
 - A real sound card.

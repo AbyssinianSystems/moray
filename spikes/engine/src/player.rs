@@ -18,7 +18,7 @@ pub struct Report {
     /// Milliseconds from the start of each burst of sound to its white square, the largest either way.
     pub offset: f64,
     pub marks: usize,
-    /// Pictures shown after their time by more than 1 ms, and never shown.
+    /// Pictures shown after their time by more than 11 ms, and never shown.
     pub late: usize,
     pub dropped: usize,
     /// How long it was silent for that, in milliseconds.

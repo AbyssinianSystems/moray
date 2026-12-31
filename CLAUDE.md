@@ -4,7 +4,7 @@ Moray is the video editor of Hadal. Read `CLAUDE.md` in `AbyssinianSystems/hadal
 
 ## What goes where
 
-- Moray becomes a program of its own that Hadal starts (hadal ADR-062). No app code before its engine is picked.
+- Moray becomes a program of its own that Hadal starts (hadal ADR-062). Its engine is FFmpeg's libraries with our own timeline in Rust (`docs/engine-spike.md`). No app code before hadal#312.
 - Engine ports and adapters live in hadal, also the ones only Moray uses (hadal ADR-001).
 - hadal crates are pinned by git `rev`, with the URL spelled exactly `https://github.com/AbyssinianSystems/hadal`.
 - `spikes/` is throwaway code with its own workspace. Its results are in `docs/`.
