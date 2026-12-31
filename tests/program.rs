@@ -79,6 +79,8 @@ fn a_file_that_opens_slowly_does_not_end_it() {
         to
     };
     let program = std::path::Path::new(env!("CARGO_BIN_EXE_hadal-app-moray"));
+    // This builds it, if it is not there yet.
+    ADAPTER.path().unwrap();
     let app = abyss_hadal_app::program::app(program, "0.0.0", Default::default(), None).unwrap();
     let config = Config { documents_dir: Some(dir.path().join("state")), ..Config::default() };
     let (mut s, warning) = abyss_hadal_core::Shell::new(config, vec![app]);
