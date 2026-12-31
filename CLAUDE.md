@@ -4,9 +4,12 @@ Moray is the video editor of Hadal. Read `CLAUDE.md` in `AbyssinianSystems/hadal
 
 ## What goes where
 
-- Moray becomes a program of its own that Hadal starts (hadal ADR-062). Its engine is FFmpeg's libraries with our own timeline in Rust (`docs/engine-spike.md`). No app code before hadal#312.
+- Moray is a program that Hadal starts, `hadal-app-moray` (hadal ADR-062). `src/main.rs` is the program, the rest of the crate `abyss-hadal-moray` is the app as a library, which the tests use. `src/lib.rs` says what each file is for.
+- `adapter/` is the video engine as a second program, `moray-adapter-video`: hadal's adapter from the pinned revision, under a name of its own. No engine code goes here. It is FFmpeg's libraries with our own timeline (`docs/engine-spike.md`, hadal ADR-067).
+- Run `scripts/build-ffmpeg` once before the tests. It uses the script of the pinned hadal revision.
+- hadal builds the programs it ships from a revision of this repository, and shares no code with them. A change here reaches Hadal when hadal moves that revision.
 - Engine ports and adapters live in hadal, also the ones only Moray uses (hadal ADR-001).
-- hadal crates are pinned by git `rev`, with the URL spelled exactly `https://github.com/AbyssinianSystems/hadal`.
+- hadal crates are pinned by git `rev`, the same one in `Cargo.toml` and `adapter/Cargo.toml`, with the URL spelled exactly `https://github.com/AbyssinianSystems/hadal`.
 - `spikes/` is throwaway code with its own workspace. Its results are in `docs/`.
 - Decisions go in `adr/ADR-XXX-short-title.md`, same rules as hadal's `adr/README.md`. A decision about a port or an adapter goes in hadal.
 

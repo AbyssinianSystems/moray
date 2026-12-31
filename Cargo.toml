@@ -1,0 +1,65 @@
+# SPDX-FileCopyrightText: 2026 Abyssinian Systems
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+[workspace]
+# Its video engine, a program that Moray starts.
+members = ["adapter"]
+# So that every cargo command is about both.
+default-members = [".", "adapter"]
+# Throwaway code with its own workspace and lockfile.
+exclude = ["spikes"]
+
+[package]
+name = "abyss-hadal-moray"
+description = "Moray, the video editor of Hadal, as a library and as the program that Hadal starts (hadal ADR-062)"
+version = "0.1.0"
+edition = "2024"
+license = "GPL-3.0-or-later"
+publish = false
+
+[lints]
+workspace = true
+
+# Hadal finds an app's program by the start of its name.
+[[bin]]
+name = "hadal-app-moray"
+path = "src/main.rs"
+
+# As in hadal: a file that needs `unsafe` allows it at its top.
+[workspace.lints.rust]
+unsafe_code = "deny"
+
+[workspace.lints.clippy]
+undocumented_unsafe_blocks = "warn"
+
+# Not `abyss-hadal-core`: an app does without it (hadal ADR-062). One revision for all of them. The URL is
+# spelled exactly like this everywhere: hadal patches it by this text.
+[dependencies]
+abyss-hadal-app = { git = "https://github.com/AbyssinianSystems/hadal", rev = "1dd4414d1926000063060a62b47e42d65641c73e" }
+abyss-hadal-port-video = { git = "https://github.com/AbyssinianSystems/hadal", rev = "1dd4414d1926000063060a62b47e42d65641c73e" }
+atomic-file = { git = "https://github.com/AbyssinianSystems/hadal", rev = "1dd4414d1926000063060a62b47e42d65641c73e" }
+port-harness = { git = "https://github.com/AbyssinianSystems/hadal", rev = "1dd4414d1926000063060a62b47e42d65641c73e" }
+# Timelines as OpenTimelineIO, which is JSON and names files by URL.
+serde_json = "1"
+url = "2"
+tracing = { version = "0.1", default-features = false, features = ["std"] }
+
+[dev-dependencies]
+# Hadal around the app: the shell core.
+abyss-hadal-core = { git = "https://github.com/AbyssinianSystems/hadal", rev = "1dd4414d1926000063060a62b47e42d65641c73e" }
+# What Hadal expects of an app's program.
+abyss-hadal-app-conformance = { git = "https://github.com/AbyssinianSystems/hadal", rev = "1dd4414d1926000063060a62b47e42d65641c73e" }
+# The engine in this process, for tests only (hadal `design-engine-ports.md` 3.6), and films to test with.
+abyss-hadal-adapter-video = { git = "https://github.com/AbyssinianSystems/hadal", rev = "1dd4414d1926000063060a62b47e42d65641c73e" }
+abyss-hadal-port-video-conformance = { git = "https://github.com/AbyssinianSystems/hadal", rev = "1dd4414d1926000063060a62b47e42d65641c73e" }
+tempfile = "3"
+
+# As in hadal: these work on every pixel, which takes ten times as long unoptimised.
+[profile.dev.package.abyss-hadal-adapter-video]
+opt-level = 2
+[profile.dev.package.abyss-hadal-port-video-conformance]
+opt-level = 2
+[profile.dev.package.gpu-canvas]
+opt-level = 2
+[profile.dev.package.port-harness]
+opt-level = 2

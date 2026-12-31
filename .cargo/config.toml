@@ -1,0 +1,6 @@
+# SPDX-FileCopyrightText: 2026 Abyssinian Systems
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+# Where `scripts/build-ffmpeg` puts FFmpeg. One that is set already wins.
+[env]
+HADAL_FFMPEG = { value = "target/engines/ffmpeg", relative = true }
