@@ -6,7 +6,7 @@
 #
 # Usage: run-cases WORK_DIR [linux|windows] [case...]
 #
-# `windows` cross-builds the program and runs it in Wine. The clips take 700 MB and a few minutes to make once.
+# `windows` cross-builds the program and runs it in Wine; with the case `bundle` it only collects the files to run. The clips take 700 MB and a few minutes to make once.
 set -euo pipefail
 
 work=$(cd "${1:?usage: run-cases WORK_DIR [linux|windows] [case...]}" && pwd)
@@ -29,6 +29,8 @@ if [ "$os" = windows ]; then
   cp -r "$work/windows/lib" "$work/windows/share" "$work"/windows/*.dll "$work"/windows/bin/*.dll "$dir/"
   for dll in libstdc++-6 libgcc_s_seh-1 libwinpthread-1; do cp "$("$t-g++-posix" -print-file-name="$dll.dll")" "$dir/"; done
   cp "$CARGO_TARGET_DIR/x86_64-pc-windows-gnu/release/engine-spike.exe" "$dir/"
+  # For a real Windows machine: copy this folder there and start the program by hand.
+  [ "${cases[0]}" != bundle ] || { echo "$dir"; exit; }
   # Wine 9 crashes at start with some environments, so it gets a small one.
   run() { (cd "$dir" && env -i HOME="$HOME" PATH=/usr/bin:/bin WINEDEBUG=-all WINEPREFIX="$work/wine" /usr/lib/wine/wine64 ./engine-spike.exe "$@"); }
   seen="Z:$clips"

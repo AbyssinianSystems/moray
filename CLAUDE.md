@@ -17,7 +17,7 @@ Moray follows the shared project playbook. Pull requests go to `main` and squash
 - Branch from `main` and open the pull request against it. Use a new branch for every work pull request, and don't reuse a name after its pull request merges. If your session was assigned one branch, create another `claude/` branch for the next pull request.
 - The pull request title is a conventional commit and the branch a conventional branch (`feature/`, `bugfix/`, `hotfix/`, `chore/`, or an agent prefix such as `claude/`). `scripts/check-conventions` checks both. Pull requests are squash merged: the title becomes the commit, so write it for users and mark a breaking change with `!`.
 - Before pushing: `reuse lint`, and `cargo fmt --check`, `cargo clippy` and the tests for what you changed.
-- While this repo is private it has no rulesets, and GitHub may not start its CI (`BDR-011` in AbyssinianSystems). Nothing then stops a bad merge: read every check yourself, run the same ones locally, and say in the pull request which ran where.
+- This repo has no rulesets, so nothing stops a bad merge: read every check yourself before merging.
 - A pull request that adds or supersedes an ADR opens as a draft and waits for Rihoj, unless Rihoj already made that choice in chat or on a card.
 - Never force-push. A work branch does not have to be up to date. To resolve a conflict, merge `main` into it.
 - After the merge, check CI on `main` for your commit. If it is red, fix or revert it and tell the coordinator. Do not stack pull requests.
