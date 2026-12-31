@@ -1,0 +1,17 @@
+# SPDX-FileCopyrightText: 2026 Abyssinian Systems
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+[workspace]
+
+[package]
+name = "engine-spike"
+version = "0.0.0"
+edition = "2024"
+license = "GPL-3.0-or-later"
+publish = false
+
+[build-dependencies]
+bindgen = "0.73"
+
+[profile.dev]
+opt-level = 2

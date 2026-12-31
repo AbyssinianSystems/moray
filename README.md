@@ -4,7 +4,7 @@ Moray is the video editor of [Hadal](https://github.com/AbyssinianSystems/hadal)
 
 ## Status
 
-Nothing to use yet. The engine is being chosen in issue #2.
+Nothing to use yet. The engine is being chosen: [`docs/engine-spike.md`](docs/engine-spike.md).
 
 ## Licence
 

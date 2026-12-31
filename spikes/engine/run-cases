@@ -1,0 +1,55 @@
+#!/usr/bin/env bash
+# SPDX-FileCopyrightText: 2026 Abyssinian Systems
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# Runs the spike's cases on both engines, after `build-engines WORK_DIR`.
+#
+# Usage: run-cases WORK_DIR [linux|windows] [case...]
+#
+# `windows` cross-builds the program and runs it in Wine. The clips take 700 MB and a few minutes to make once.
+set -euo pipefail
+
+work=$(cd "${1:?usage: run-cases WORK_DIR [linux|windows] [case...]}" && pwd)
+os=${2:-linux}
+shift $(($# < 2 ? $# : 2))
+here=$(cd "$(dirname "$0")" && pwd)
+cases=("$@")
+[ $# -gt 0 ] || cases=(decode seek seek-more edit fade live play export bad)
+clips="$work/clips"
+export ENGINES="$work" CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-$work/target}"
+
+(cd "$here" && cargo build --release --locked)
+native="$CARGO_TARGET_DIR/release/engine-spike"
+if [ "$os" = windows ]; then
+  t=x86_64-w64-mingw32
+  export CARGO_TARGET_X86_64_PC_WINDOWS_GNU_LINKER="$t-gcc-posix"
+  (cd "$here" && rustup target add x86_64-pc-windows-gnu && cargo build --release --locked --target x86_64-pc-windows-gnu)
+  dir="$work/run-windows"
+  mkdir -p "$dir"
+  cp -r "$work/windows/lib" "$work/windows/share" "$work"/windows/*.dll "$work"/windows/bin/*.dll "$dir/"
+  for dll in libstdc++-6 libgcc_s_seh-1 libwinpthread-1; do cp "$("$t-g++-posix" -print-file-name="$dll.dll")" "$dir/"; done
+  cp "$CARGO_TARGET_DIR/x86_64-pc-windows-gnu/release/engine-spike.exe" "$dir/"
+  # Wine 9 crashes at start with some environments, so it gets a small one.
+  run() { (cd "$dir" && env -i HOME="$HOME" PATH=/usr/bin:/bin WINEDEBUG=-all WINEPREFIX="$work/wine" /usr/lib/wine/wine64 ./engine-spike.exe "$@"); }
+  seen="Z:$clips"
+else
+  run() { "$native" "$@"; }
+  seen="$clips"
+fi
+
+run --versions
+[ -f "$clips/text.mov" ] || { mkdir -p "$clips" && "$native" "$clips" clips; }
+for case in "${cases[@]}"; do
+  for engine in own mlt; do
+    if [ "$case" = bad ]; then
+      # A process for each file, so that a crash or a hang shows.
+      for file in missing.mov text.mov short.mov half.mkv corrupt.mov; do
+        code=0
+        out=$(export -f run; timeout 60 bash -c "$(declare -p dir work native 2>/dev/null); run \"\$@\"" _ "$seen" "$engine" bad "$file" 2>&1) || code=$?
+        echo "$file, exit $code: $(tail -1 <<<"$out")"
+      done
+    else
+      run "$seen" "$engine" "$case" || echo "$engine $case: exit $?"
+    fi
+  done
+done
