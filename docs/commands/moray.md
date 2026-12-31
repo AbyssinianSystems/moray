@@ -15,6 +15,7 @@ What holds for all of them:
 - Two clips that overlap on a track crossfade there. `moray.crossfade` puts half of a crossfade on each side of the cut, so both files need that much more than the clips show. It says how much there is.
 - `moray.select_clip` and `moray.go_to` change only what a person looks at. They are not in the history and not in recipes.
 - Media files stay where they are, and a timeline refers to them. If one is gone, the document does not open, and the message names the file.
+- A command waits 3 seconds for a file to open, because the window waits for the command. After that it fails and says so, and Moray goes on opening the file: the same command works once that is done, for up to 5 minutes. This holds without a window and in recipes too.
 
 `file.export` writes, as the file's extension says:
 
@@ -23,12 +24,12 @@ What holds for all of them:
 | MP4 (`.mp4`) | H.264 pictures, and AAC sound at 192 kbit/s if the timeline has sound | `quality`, 60 if not given: about 7.5 Mbit/s for 1920 x 1080 at 30 frames a second |
 | OpenTimelineIO (`.otio`) | The timeline, for other editors. It names the folders of its media files, which the export says | |
 
-An export never writes over a file that is on the timeline.
+An export never writes over a media file of an open document, also not over one whose clips were removed or undone.
 
 ## OpenTimelineIO
 
 - Clips, gaps, crossfades (`SMPTE_Dissolve`) and tracks of pictures and sound are read and written. The size of the picture, the exact frame rate and the sample rate are in the timeline's metadata under `moray`, since the format has no place for them. Without them, a timeline gets the size of its first film.
-- A file from another program can have what Moray does not know: effects, markers, fades from black, clips that are switched off, other transitions (which become crossfades). It opens without them, and Properties lists what was left out. A timeline inside a timeline, or a clip without a media file, is an error.
+- A file from another program can have what Moray does not know: effects, markers, fades from black, clips and tracks that are switched off, other transitions (which become crossfades). It opens without them, and Properties lists what was left out. A timeline inside a timeline, or a clip without a media file, is an error.
 - Places are rounded to whole frames of the timeline.
 - `file.open` takes a file that names its media with whole paths, as Moray writes it. One that names them from where it is itself is for `moray.import_timeline`.
 

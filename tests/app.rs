@@ -118,6 +118,18 @@ fn an_export_is_the_timeline() {
         let e = t.fails("file.export", &[("path", path(&name))]);
         assert!(e.contains("made from that file"), "{e}");
     }
+    // Also if undo or redo can bring them back, or another document has them.
+    let three = film(d.path(), "wide");
+    t.run("moray.add_clip", &[("path", path(&three))]);
+    t.run("history.undo", &[]);
+    t.fails("file.export", &[("path", path(&three))]);
+    t.run("history.redo", &[]);
+    let added = t.edit().selected.unwrap() as i64;
+    t.run("moray.remove_clip", &[("clip", INT(added))]);
+    t.fails("file.export", &[("path", path(&three))]);
+    t.run("file.open", &[("path", path(&film(d.path(), "ntsc")))]);
+    let e = t.fails("file.export", &[("path", path(&one))]);
+    assert!(e.contains("made from that file"), "{e}");
     assert!(std::fs::read(&one).unwrap() == before);
     let mut empty = Suite::new();
     empty.new_timeline();

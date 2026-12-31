@@ -7,6 +7,7 @@
 use crate::time::{frames_in, shift};
 use abyss_hadal_port_video::{self as port, ClipId, MAX_CLIPS, MAX_FRAMES, Rate, Seconds, SourceId, Time, Timeline};
 use std::cmp::Ordering;
+use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -120,6 +121,9 @@ pub struct Edit {
     last: u64,
     /// What an imported timeline had that Moray does not know.
     pub left_out: Vec<String>,
+    /// Every media file that was on the timeline up to here, also if its clips are gone again: undo can bring them
+    /// back, so an export must not replace it.
+    pub used: BTreeSet<PathBuf>,
     /// Why the document cannot be used, if it cannot: its engine refuses it with this.
     pub broken: Option<String>,
 }
@@ -137,6 +141,7 @@ impl Edit {
             selected: None,
             last: 0,
             left_out: vec![],
+            used: BTreeSet::new(),
             broken: None,
         }
     }
@@ -214,6 +219,11 @@ impl Edit {
         }
         if self.selected.is_some_and(|id| self.clip(id).is_none()) {
             self.selected = None;
+        }
+        for c in self.video.iter().chain(&self.sound).flatten() {
+            if !self.used.contains(&c.media.path) {
+                self.used.insert(c.media.path.clone());
+            }
         }
         self.check()
     }

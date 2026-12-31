@@ -93,6 +93,7 @@ dependencies = [
  "abyss-hadal-port-video",
  "abyss-hadal-port-video-conformance",
  "atomic-file",
+ "percent-encoding",
  "port-harness",
  "serde_json",
  "tempfile",

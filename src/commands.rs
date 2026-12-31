@@ -11,7 +11,7 @@ use crate::time::{parse_rate, timecode};
 use crate::{canvas, otio};
 use abyss_hadal_app::{Args, Choice, Choices, CommandSpec, Commands, Kind, NewFile, ParamKind, ParamSpec, Value};
 use abyss_hadal_port_video::{MAX_EDGE, MAX_FRAMES, SAMPLE_RATES};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 /// Lists for the forms of our commands ([`choices`]). A document's clips:
@@ -145,7 +145,9 @@ pub fn register(r: &mut Commands<Edit>, files: &Arc<Files>) {
             )),
         move |e, a| {
             let on = e.track(a.text("track"))?;
-            let media = theirs.media(Path::new(a.text("path")))?;
+            let path = PathBuf::from(a.text("path"));
+            let (files, file) = (theirs.clone(), path.clone());
+            let media = theirs.media.wait(&path, move || files.look_into(&file))?;
             e.add(media.into(), on, maybe(a, "at"), a.bool("sound")).map(drop)
         },
     );
@@ -216,8 +218,15 @@ pub fn register(r: &mut Commands<Edit>, files: &Arc<Files>) {
         edits("moray.import_timeline", "Import timeline", "Replaces the timeline with the one in an OpenTimelineIO file")
             .param(ParamSpec::required("path", ParamKind::Path, "The .otio file")),
         move |e, a| {
-            let path = Path::new(a.text("path"));
-            *e = otio::read(path, true, |p| theirs.media(p), canvas).map_err(|why| format!("{}: {why}", path.display()))?;
+            let path = PathBuf::from(a.text("path"));
+            let (files, file) = (theirs.clone(), path.clone());
+            let read = move || {
+                let read = otio::read(&file, true, |p| files.look_into(p), canvas);
+                read.map_err(|why| format!("{}: {why}", file.display()))
+            };
+            let mut new = theirs.imports.wait(&path, read)?;
+            new.used.append(&mut e.used);
+            *e = new;
             Ok(())
         },
     );

@@ -19,6 +19,11 @@ pub fn per_second(r: Rate) -> f64 {
     f64::from(r.num) / f64::from(r.den)
 }
 
+/// The rate that a decimal stands for. `known` if it is that one.
+pub fn rate_near(v: f64, known: Rate) -> Option<Rate> {
+    if (v - per_second(known)).abs() <= 1e-9 * v { Some(known) } else { rate_of(v) }
+}
+
 /// The rate that a decimal stands for. Video that is said to have 29.97 pictures a second has 30000/1001.
 pub fn rate_of(v: f64) -> Option<Rate> {
     if !v.is_finite() || v <= 0.0 || v > f64::from(MAX_RATE) {

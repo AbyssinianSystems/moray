@@ -9,10 +9,11 @@
 //! part of the same file at the same time are linked again.
 
 use crate::edit::{Clip, Edit, Kind, Media, TRACKS, Track};
-use crate::time::{frames_in, parse_rate, per_second, rate_of, shift};
+use crate::time::{frames_in, parse_rate, per_second, rate_near, rate_of, shift};
 use abyss_hadal_port_video::{MAX_FRAMES, MAX_RATE, MAX_TIME, Rate, SAMPLE_RATES, Time, Timeline};
+use percent_encoding::percent_decode_str;
 use serde_json::{Value, json};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use url::Url;
@@ -102,10 +103,10 @@ fn list(v: &Value) -> &[Value] {
     v.as_array().map_or(&[], Vec::as_slice)
 }
 
-/// A `RationalTime`.
-fn time_of(v: &Value) -> Result<Time, String> {
+/// A `RationalTime`. `ours`: the rate of the timeline, which a decimal may not say exactly.
+fn time_of(v: &Value, ours: Rate) -> Result<Time, String> {
     let bad = || format!("a time in it is not valid: {v}");
-    let (value, rate) = (v["value"].as_f64().ok_or_else(bad)?, v["rate"].as_f64().and_then(rate_of).ok_or_else(bad)?);
+    let (value, rate) = (v["value"].as_f64().ok_or_else(bad)?, v["rate"].as_f64().and_then(|r| rate_near(r, ours)).ok_or_else(bad)?);
     // A part of a frame, for example sound cut between frames.
     let parts = if (value - value.round()).abs() < 1e-6 { 1 } else { (MAX_RATE / rate.num).clamp(1, 256) };
     let value = (value * f64::from(parts)).round();
@@ -116,12 +117,12 @@ fn time_of(v: &Value) -> Result<Time, String> {
 }
 
 /// Seconds, for what is rounded to frames.
-fn seconds_of(v: &Value) -> Result<f64, String> {
-    time_of(v).map(|t| t.seconds().as_f64())
+fn seconds_of(v: &Value, ours: Rate) -> Result<f64, String> {
+    time_of(v, ours).map(|t| t.seconds().as_f64())
 }
 
-fn start_and_length(v: &Value) -> Result<(Time, f64), String> {
-    Ok((time_of(&v["start_time"])?, seconds_of(&v["duration"])?))
+fn start_and_length(v: &Value, ours: Rate) -> Result<(Time, f64), String> {
+    Ok((time_of(&v["start_time"], ours)?, seconds_of(&v["duration"], ours)?))
 }
 
 /// `a - b`, in the terms of `a`.
@@ -132,7 +133,7 @@ fn minus(a: Time, b: Time) -> Result<Time, String> {
 }
 
 /// The file that a clip refers to, and the time that its first picture has there.
-fn media_of(clip: &Value, folder: Option<&Path>) -> Result<(PathBuf, Option<Time>), String> {
+fn media_of(clip: &Value, folder: Option<&Path>, ours: Rate) -> Result<(PathBuf, Option<Time>), String> {
     let key = clip["active_media_reference_key"].as_str().unwrap_or("DEFAULT_MEDIA");
     let r = if clip["media_reference"].is_object() { &clip["media_reference"] } else { &clip["media_references"][key] };
     let name = clip["name"].as_str().unwrap_or_default();
@@ -148,7 +149,12 @@ fn media_of(clip: &Value, folder: Option<&Path>) -> Result<(PathBuf, Option<Time
     };
     let path = match (path.is_absolute(), folder) {
         (true, _) => path,
-        (false, Some(folder)) => folder.join(path),
+        (false, Some(folder)) => {
+            let as_is = folder.join(&path);
+            // Programs that write it as a URL have `%20` for a space.
+            let decoded = percent_decode_str(target).decode_utf8().map(|name| folder.join(&*name));
+            decoded.ok().filter(|p| !as_is.exists() && p.exists()).unwrap_or(as_is)
+        }
         // Hadal copies an opened file into the saved document, where the names would mean something else.
         (false, None) => {
             return Err(format!(
@@ -156,7 +162,7 @@ fn media_of(clip: &Value, folder: Option<&Path>) -> Result<(PathBuf, Option<Time
             ));
         }
     };
-    let begins = Some(&r["available_range"]).filter(|a| a.is_object()).map(|a| time_of(&a["start_time"])).transpose()?;
+    let begins = Some(&r["available_range"]).filter(|a| a.is_object()).map(|a| time_of(&a["start_time"], ours)).transpose()?;
     Ok((path, begins))
 }
 
@@ -198,8 +204,9 @@ pub fn read(
     let (size, rate, sample_rate) = settings(&root, first_rate.and_then(rate_of))?;
     let mut edit = Edit::new(size.unwrap_or((2, 2)), rate, sample_rate);
     let mut found = BTreeMap::<PathBuf, Arc<Media>>::new();
-    let mut left_out = std::collections::BTreeSet::new();
+    let mut left_out = BTreeSet::new();
     let (mut video, mut sound) = (vec![], vec![]);
+    extras(&root["tracks"], &mut left_out);
     for t in tracks {
         let kind = match t["kind"].as_str() {
             _ if schema(t) != "Track" => return Err("it has something other than tracks at the top".into()),
@@ -210,11 +217,16 @@ pub fn read(
                 continue;
             }
         };
+        if t["enabled"] == Value::Bool(false) {
+            left_out.insert("tracks that were switched off");
+            continue;
+        }
+        extras(t, &mut left_out);
         if t["source_range"].is_object() {
             left_out.insert("the trimming of whole tracks");
         }
         let mut find = |clip: &Value| {
-            let (path, begins) = media_of(clip, folder)?;
+            let (path, begins) = media_of(clip, folder, rate)?;
             let media = match found.get(&path) {
                 Some(m) => m.clone(),
                 None => found.entry(path.clone()).or_insert(Arc::new(find(&path)?)).clone(),
@@ -242,15 +254,18 @@ pub fn read(
     Ok(edit)
 }
 
+/// What can be on every part of a timeline.
+fn extras(part: &Value, left_out: &mut BTreeSet<&'static str>) {
+    for name in ["effects", "markers"] {
+        if !list(&part[name]).is_empty() {
+            left_out.insert(name);
+        }
+    }
+}
+
 type Find<'a> = dyn FnMut(&Value) -> Result<(Arc<Media>, Option<Time>), String> + 'a;
 
-fn read_track(
-    edit: &mut Edit,
-    kind: Kind,
-    t: &Value,
-    find: &mut Find<'_>,
-    left_out: &mut std::collections::BTreeSet<&'static str>,
-) -> Result<Track, String> {
+fn read_track(edit: &mut Edit, kind: Kind, t: &Value, find: &mut Find<'_>, left_out: &mut BTreeSet<&'static str>) -> Result<Track, String> {
     let rate = edit.rate;
     let frame = |s: f64| (s * per_second(rate)).round().max(0.0) as u64;
     let mut track = Track::new();
@@ -260,22 +275,17 @@ fn read_track(
     let mut fade: Option<u64> = None;
     let items = list(&t["children"]);
     for (i, item) in items.iter().enumerate() {
-        if !list(&item["effects"]).is_empty() {
-            left_out.insert("effects");
-        }
-        if !list(&item["markers"]).is_empty() {
-            left_out.insert("markers");
-        }
+        extras(item, left_out);
         let off = item["enabled"] == Value::Bool(false);
         match schema(item) {
             "Gap" => {
-                at += start_and_length(&item["source_range"])?.1;
+                at += start_and_length(&item["source_range"], rate)?.1;
                 fade = None;
             }
             "Clip" if off => {
                 left_out.insert("clips that were switched off");
                 at += match item["source_range"].is_object() {
-                    true => start_and_length(&item["source_range"])?.1,
+                    true => start_and_length(&item["source_range"], rate)?.1,
                     false => return Err("a clip that is switched off does not say how long it is".into()),
                 };
                 fade = None;
@@ -288,7 +298,7 @@ fn read_track(
                     .ok_or_else(|| format!("“{name}” has no {}", if kind == Kind::Video { "pictures" } else { "sound" }))?;
                 let (from, length) = match item["source_range"].is_object() {
                     true => {
-                        let (start, length) = start_and_length(&item["source_range"])?;
+                        let (start, length) = start_and_length(&item["source_range"], rate)?;
                         // Its times can be those that the camera wrote.
                         (begins.map_or(Ok(start), |b| minus(start, b))?, length)
                     }
@@ -316,7 +326,7 @@ fn read_track(
                 if item["transition_type"] != "SMPTE_Dissolve" {
                     left_out.insert("the looks of transitions, which are crossfades now");
                 }
-                let part = |name: &str| seconds_of(&item[name]).map(frame);
+                let part = |name: &str| seconds_of(&item[name], rate).map(frame);
                 fade = Some(part("in_offset")?);
                 track.last_mut().expect("a clip is before it").frames += part("out_offset")?;
             }
@@ -329,20 +339,23 @@ fn read_track(
 
 /// Links the pictures and the sound that are the same piece.
 fn link(edit: &mut Edit) {
-    let same =
-        |a: &Clip, b: &Clip| a.media == b.media && (a.start, a.frames) == (b.start, b.frames) && a.from.seconds() == b.from.seconds();
-    let mut pairs: Vec<(u64, u64)> = vec![];
+    let place = |c: &Clip| (Arc::as_ptr(&c.media), c.start, c.frames);
+    let mut free: HashMap<_, Vec<(u64, Time)>> = HashMap::new();
+    for s in edit.sound.iter().flatten() {
+        free.entry(place(s)).or_default().push((s.id, s.from));
+    }
+    let mut links = HashMap::new();
+    let mut last = 0;
     for v in edit.video.iter().flatten() {
-        let free = |s: &&Clip| !pairs.iter().any(|(_, taken)| *taken == s.id);
-        if let Some(s) = edit.sound.iter().flatten().filter(free).find(|s| same(v, s)) {
-            pairs.push((v.id, s.id));
+        let Some(there) = free.get_mut(&place(v)) else { continue };
+        if let Some(i) = there.iter().position(|(_, from)| from.seconds() == v.from.seconds()) {
+            last += 1;
+            links.extend([(v.id, last), (there.remove(i).0, last)]);
         }
     }
-    for (v, s) in pairs {
-        let number = edit.number();
-        for c in edit.video.iter_mut().chain(&mut edit.sound).flatten().filter(|c| c.id == v || c.id == s) {
-            c.link = Some(number);
-        }
+    let numbers: Vec<u64> = (0..last).map(|_| edit.number()).collect();
+    for c in edit.video.iter_mut().chain(&mut edit.sound).flatten() {
+        c.link = links.get(&c.id).map(|n| numbers[*n - 1]);
     }
 }
 
@@ -437,6 +450,71 @@ mod tests {
         assert_eq!(got, [(on("V1"), 50, 110, 0.0, false), (on("V1"), 145, 53, 15.0, false), (on("A1"), 50, 100, 0.0, false)]);
         assert_eq!(e.left_out, ["fades from or to nothing", "markers", "the looks of transitions, which are crossfades now"]);
         assert!(e.clips().all(|(_, c)| c.media.path.ends_with("clips/x.mov") && c.media.path.is_absolute()));
+    }
+
+    #[test]
+    fn what_a_whole_track_has_is_left_out_and_listed() {
+        let mut t = foreign("x.mov");
+        t["tracks"]["markers"] = json!([{"OTIO_SCHEMA": "Marker.2"}]);
+        t["tracks"]["children"][0]["effects"] = json!([{"OTIO_SCHEMA": "Effect.1"}]);
+        t["tracks"]["children"][0]["children"] = json!([]);
+        t["tracks"]["children"][1]["enabled"] = json!(false);
+        let e = back(&t.to_string(), true).unwrap();
+        assert_eq!((e.end(), e.left_out), (0, vec!["effects".into(), "markers".into(), "tracks that were switched off".into()]));
+    }
+
+    #[test]
+    fn a_relative_name_can_be_a_url() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("t.otio");
+        for name in ["my clip ü.mp4", "100%25.mp4"] {
+            std::fs::write(dir.path().join(name), "").unwrap();
+        }
+        // The second is there under exactly this name.
+        for (url, name) in [("my%20clip%20%C3%BC.mp4", "my clip ü.mp4"), ("my clip ü.mp4", "my clip ü.mp4"), ("100%25.mp4", "100%25.mp4")]
+        {
+            std::fs::write(&path, foreign(url).to_string()).unwrap();
+            let e = read(&path, true, |p| Ok(media(p)), |s| s).unwrap();
+            assert!(e.clips().all(|(_, c)| c.media.path == dir.path().join(name)), "{url}");
+        }
+    }
+
+    #[test]
+    fn an_unusual_rate_comes_back_exactly_even_after_an_hour() {
+        let rate = Rate::new(359, 12);
+        let long = |p: &Path| Media { video: Some(Time::new(200_000, rate)), sound: None, ..media(p) };
+        let mut e = Edit::new((128, 64), rate, 48_000);
+        let id = e.add(Arc::new(long(&folder().join("a.mp4"))), (Kind::Video, 0), None, false).unwrap();
+        e.trim(id, Some(150_001), None).unwrap();
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("t.otio");
+        std::fs::write(&path, write(&e, "x").unwrap()).unwrap();
+        assert_eq!(plain(&read(&path, false, |p| Ok(long(p)), |s| s).unwrap()), plain(&e));
+    }
+
+    /// Hadal gives a command 5 s. Compared piece by piece, this many took minutes.
+    #[test]
+    fn as_many_clips_as_there_can_be_are_linked_at_once() {
+        let mut e = Edit::new((128, 64), Rate::new(30, 1), 48_000);
+        let one = Arc::new(media(&folder().join("a.mp4")));
+        for kind in [Kind::Video, Kind::Sound] {
+            for n in 0..5000 {
+                let (id, from) = (e.number(), Time::new(n as i64 % 200, e.rate));
+                e.tracks_mut(kind)[0].push(Clip { id, media: one.clone(), start: n * 2, frames: 2, from, link: None });
+            }
+        }
+        let text = write(&e, "x").unwrap();
+        let began = std::time::Instant::now();
+        let read = back(&text, false).unwrap();
+        assert!(began.elapsed() < std::time::Duration::from_secs(3), "{:?}", began.elapsed());
+        let ids: HashMap<_, usize> = read.clips().fold(HashMap::new(), |mut all, (_, c)| {
+            *all.entry(c.link.expect("linked")).or_default() += 1;
+            all
+        });
+        assert!(ids.len() == 5000 && ids.values().all(|n| *n == 2));
+        let began = std::time::Instant::now();
+        crate::panel::show(&read);
+        println!("the panels took {:?}", began.elapsed());
     }
 
     #[test]

@@ -36,6 +36,8 @@ struct Held {
     pixels: Option<Pyramid>,
     /// The state that all of this is about.
     edit: Option<Edit>,
+    /// The media files of every state it had here.
+    used: BTreeSet<PathBuf>,
 }
 
 /// The video port's [`PortEngine`]. It stays here while Moray is the only app on that port (hadal ADR-005).
@@ -63,6 +65,7 @@ impl Engine {
         let r = self.files.running()?;
         let timeline = want.timeline(|path| self.files.open(path).map(|s| s.id))?;
         let held = self.docs.entry(id).or_default();
+        held.used.extend(want.used.iter().filter(|p| !held.used.contains(*p)).cloned().collect::<Vec<_>>());
         if held.doc.as_ref().is_some_and(|(number, _)| *number != r.number) {
             held.doc = None;
         }
@@ -131,12 +134,12 @@ impl Engine {
     }
 }
 
-/// Whether `path` is one of the files that the document is made of, however either is spelled.
-fn is_media(edit: &Edit, path: &Path) -> bool {
+/// Whether `path` is one of the files that open documents are made of, or can be again with undo and redo,
+/// however either is spelled.
+fn is_media<'a>(mut docs: impl Iterator<Item = &'a Held>, path: &Path) -> bool {
     let real = |p: &Path| p.canonicalize().ok();
     let Some(path) = real(path) else { return false };
-    let all: BTreeSet<&PathBuf> = edit.clips().map(|(_, c)| &c.media.path).collect();
-    all.into_iter().any(|p| real(p).as_ref() == Some(&path))
+    docs.any(|held| held.used.iter().any(|p| real(p).as_ref() == Some(&path)))
 }
 
 impl PortEngine<Edit> for Engine {
@@ -176,8 +179,8 @@ impl PortEngine<Edit> for Engine {
         let edit = held.edit.as_ref().ok_or("the video engine does not have this document")?;
         let path = to.path().to_path_buf();
         let at = |e: String| format!("{}: {e}", path.display());
-        if is_media(edit, &path) {
-            return Err(at("this document is made from that file, so it cannot be written over".into()));
+        if is_media(self.docs.values(), &path) {
+            return Err(at("an open document is made from that file, or was before an edit, so it cannot be written over".into()));
         }
         if edit.end() == 0 {
             return Err(at("the timeline is empty".into()));

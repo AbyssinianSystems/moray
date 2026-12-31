@@ -2,10 +2,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! The media files that are open in the video adapter, and the adapter itself. Commands ask here what is in
-//! a file, on Hadal's time, while the engine draws and exports on its own thread. So nothing that takes long
-//! happens under the lock.
+//! a file, on Hadal's time and with [`Patience`], while the engine draws and exports on its own thread. So
+//! nothing that takes long happens under the lock.
 
-use crate::edit::Media;
+use crate::edit::{Edit, Media};
+use crate::patience::Patience;
 use crate::time::tidy;
 use abyss_hadal_port_video::{Source, VideoClient, VideoPort};
 use port_harness::PortDescriptor;
@@ -51,6 +52,10 @@ struct State {
 pub struct Files {
     launch: EngineLaunch,
     state: Mutex<State>,
+    /// What commands ask about: media files, timelines to import, and documents to open.
+    pub media: Patience<Media>,
+    pub imports: Patience<Edit>,
+    pub documents: Patience<Edit>,
 }
 
 pub fn failed(e: impl std::fmt::Display) -> String {
@@ -66,7 +71,7 @@ pub fn ended(r: &Running) -> Option<String> {
 
 impl Files {
     pub fn new(launch: EngineLaunch) -> Files {
-        Files { launch, state: Mutex::default() }
+        Files { launch, state: Mutex::default(), media: Patience::default(), imports: Patience::default(), documents: Patience::default() }
     }
 
     fn lock(&self) -> MutexGuard<'_, State> {
@@ -136,8 +141,8 @@ impl Files {
         Ok(kept)
     }
 
-    /// What is in a media file.
-    pub fn media(&self, path: &Path) -> Result<Media, String> {
+    /// What is in a media file. This takes as long as the file does: a command waits with [`Patience`].
+    pub fn look_into(&self, path: &Path) -> Result<Media, String> {
         let info = self.open(path)?.info;
         let (video, sound) = (info.video, info.sound);
         if video.is_none() && sound.is_none() {
@@ -154,6 +159,10 @@ impl Files {
 
     /// Closes the files that no timeline has. One of them is opened again when it is needed.
     pub fn keep_only(&self, used: &BTreeSet<PathBuf>) {
+        // They can be what a command is about to use, and took long to open.
+        if self.media.is_busy() || self.imports.is_busy() || self.documents.is_busy() {
+            return;
+        }
         let mut state = self.lock();
         let Some(r) = state.running.clone() else { return };
         let unused: Vec<PathBuf> = state.sources.keys().filter(|p| !used.contains(*p)).cloned().collect();

@@ -9,6 +9,7 @@
 //! - `edit`: the timeline and its edits. `time`: positions in files and frames.
 //! - `commands` and `panel`: what a person sees of it. `otio`: timelines as files for other editors.
 //! - `files`: the video adapter and the media files open in it. `engine`: keeps it in step with the documents.
+//! - `patience`: for files that take longer than a command may.
 
 mod commands;
 mod edit;
@@ -17,6 +18,7 @@ mod export;
 mod files;
 mod otio;
 mod panel;
+mod patience;
 mod time;
 
 pub use edit::{Clip, Edit, Kind, Media, On, Track, track_name};
@@ -45,19 +47,20 @@ impl Moray {
         let files = Arc::new(Files::new(launch));
         Moray { engine: Some(engine::Engine::new(files.clone())), files }
     }
+}
 
-    fn open(&self, source: &Path) -> Result<Edit, String> {
-        if source.extension().is_some_and(|e| e.eq_ignore_ascii_case("otio")) {
-            return otio::read(source, false, |p| self.files.media(p), canvas);
-        }
-        let media = self.files.media(source)?;
-        let size = media.size.ok_or("it has no pictures; start a new timeline and add it as a clip (`moray.add_clip`)")?;
-        // One that is not evenly spaced, or too fast, plays at the usual rate.
-        let rate = media.rate.filter(|r| time::parse_rate(&format!("{}/{}", r.num, r.den)).is_ok());
-        let mut edit = Edit::new(canvas(size), rate.unwrap_or(Rate::new(30, 1)), 48_000);
-        edit.add(media.into(), (Kind::Video, 0), Some(0), true)?;
-        Ok(edit)
+/// The first state of a document.
+fn open(files: &Files, source: &Path) -> Result<Edit, String> {
+    if source.extension().is_some_and(|e| e.eq_ignore_ascii_case("otio")) {
+        return otio::read(source, false, |p| files.look_into(p), canvas);
     }
+    let media = files.look_into(source)?;
+    let size = media.size.ok_or("it has no pictures; start a new timeline and add it as a clip (`moray.add_clip`)")?;
+    // One that is not evenly spaced, or too fast, plays at the usual rate.
+    let rate = media.rate.filter(|r| time::parse_rate(&format!("{}/{}", r.num, r.den)).is_ok());
+    let mut edit = Edit::new(canvas(size), rate.unwrap_or(Rate::new(30, 1)), 48_000);
+    edit.add(media.into(), (Kind::Video, 0), Some(0), true)?;
+    Ok(edit)
 }
 
 /// The size of a timeline for a film: the film's, as near as H.264 and the engine can have it.
@@ -100,8 +103,10 @@ impl App for Moray {
     }
 
     fn new_doc(&self, source: &Path) -> Edit {
+        let (files, path) = (self.files.clone(), source.to_path_buf());
+        let open = move || open(&files, &path);
         // The engine refuses a broken one, which is how Hadal hears about it.
-        self.open(source).unwrap_or_else(Edit::broken)
+        self.files.documents.wait(source, open).unwrap_or_else(Edit::broken)
     }
 
     fn show(&self, doc: &Edit) -> Shown {
