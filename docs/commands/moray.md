@@ -22,7 +22,7 @@ What holds for all of them:
 | Format | What is in it | Options |
 | --- | --- | --- |
 | MP4 (`.mp4`) | H.264 pictures, and AAC sound at 192 kbit/s if the timeline has sound | `quality`, 60 if not given: about 7.5 Mbit/s for 1920 x 1080 at 30 frames a second |
-| OpenTimelineIO (`.otio`) | The timeline, for other editors. It has only the names of its media files, not their folders (hadal ADR-045), which the export says. Two files with the same name are an error | |
+| OpenTimelineIO (`.otio`) | The timeline, for other editors. It names its media files with their folders (hadal ADR-070), which the export says | |
 
 An export never writes over a media file of an open document, also not over one whose clips were removed or undone.
 
@@ -31,7 +31,7 @@ An export never writes over a media file of an open document, also not over one 
 - Clips, gaps, crossfades (`SMPTE_Dissolve`) and tracks of pictures and sound are read and written. The size of the picture, the exact frame rate and the sample rate are in the timeline's metadata under `moray`, since the format has no place for them. Without them, a timeline gets the size of its first film.
 - A file from another program can have what Moray does not know: effects, markers, fades from black, clips and tracks that are switched off, other transitions (which become crossfades). It opens without them, and Properties lists what was left out. A timeline inside a timeline, or a clip without a media file, is an error.
 - Places are rounded to whole frames of the timeline.
-- `file.open` takes a file that names its media with whole paths. One that names them from where it is itself, as Moray writes it, is for `moray.import_timeline`: put the media files in the same folder first.
+- `file.open` takes a file that names its media with whole paths, as Moray writes it. One that names them from where it is itself is for `moray.import_timeline`.
 
 ## Saving
 

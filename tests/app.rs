@@ -163,38 +163,29 @@ fn a_timeline_goes_to_a_file_and_back() {
     let mut t = start(d.path());
     let out = d.path().join("out.otio");
     let said = t.run("file.export", &[("path", path(&out))]);
-    assert!(said.contains("only the names"), "{said}");
-    let folder = d.path().file_name().unwrap().to_str().unwrap();
-    assert!(!std::fs::read_to_string(&out).unwrap().contains(folder));
+    assert!(said.contains("names the folders"), "{said}");
     let plain = |t: &Suite| {
         let e = t.edit();
         let one = |c: &abyss_hadal_moray::Clip| (c.media.name(), c.start, c.frames, c.from.seconds().as_f64(), e.is_linked(c.id));
         (e.size, e.rate, e.clips().map(|(on, c)| (track_name(on), one(c))).collect::<Vec<_>>())
     };
     let mut back = Suite::new();
-    let e = back.fails("file.open", &[("path", path(&out))]);
-    assert!(e.contains("Import timeline"), "{e}");
-    back.new_timeline();
-    back.run("moray.import_timeline", &[("path", path(&out))]);
+    back.run("file.open", &[("path", path(&out))]);
     assert_eq!(plain(&back), plain(&t));
     back.check_at(&[0, 5, 45, 60]);
-
-    // Another program can write whole paths. That opens, and a missing file says which.
-    let mut whole: serde_json::Value = serde_json::from_slice(&std::fs::read(&out).unwrap()).unwrap();
-    for track in whole["tracks"]["children"].as_array_mut().unwrap() {
-        for item in track["children"].as_array_mut().unwrap() {
-            if let Some(serde_json::Value::String(url)) = item.pointer_mut("/media_references/DEFAULT_MEDIA/target_url") {
-                *url = url::Url::from_file_path(d.path().join(&*url)).unwrap().into();
-            }
-        }
-    }
-    let theirs = d.path().join("whole.otio");
-    std::fs::write(&theirs, whole.to_string()).unwrap();
-    let mut open = Suite::new();
-    open.run("file.open", &[("path", path(&theirs))]);
-    assert_eq!(plain(&open), plain(&t));
+    // Relative names work when it is imported, and a missing file says which.
+    let folder = url::Url::from_directory_path(d.path().canonicalize().unwrap()).unwrap();
+    let near = std::fs::read_to_string(&out).unwrap().replace(url::Url::from_directory_path(d.path()).unwrap().as_str(), "");
+    assert!(!near.contains(folder.as_str()));
+    std::fs::write(d.path().join("near.otio"), near).unwrap();
+    let e = back.fails("file.open", &[("path", path(&d.path().join("near.otio")))]);
+    assert!(e.contains("Import timeline"), "{e}");
+    let mut near = Suite::new();
+    near.new_timeline();
+    near.run("moray.import_timeline", &[("path", path(&d.path().join("near.otio")))]);
+    assert_eq!(plain(&near), plain(&t));
     std::fs::remove_file(d.path().join("two.mp4")).unwrap();
-    let e = Suite::new().fails("file.open", &[("path", path(&theirs))]);
+    let e = Suite::new().fails("file.open", &[("path", path(&out))]);
     assert!(e.contains("two.mp4"), "{e}");
 }
 

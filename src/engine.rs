@@ -194,7 +194,7 @@ impl PortEngine<Edit> for Engine {
                 let name = path.file_stem().unwrap_or_default().to_string_lossy();
                 let text = otio::write(edit, &name).map_err(at)?;
                 atomic_file::write(&path, text.as_bytes()).map_err(|e| at(e.to_string()))?;
-                to.say("The timeline file has only the names of its media files. Import timeline finds them if they are in the same folder as it.");
+                to.say("The timeline file names the folders of its media files.");
                 Ok(text.len() as u64)
             }
             None => Err(at("Moray writes .mp4 and .otio files".into())),
