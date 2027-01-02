@@ -15,7 +15,7 @@ What holds for all of them:
 - Two clips that overlap on a track crossfade there. `moray.crossfade` puts half of a crossfade on each side of the cut, so both files need that much more than the clips show. It says how much there is.
 - `moray.select_clip` and `moray.go_to` change only what a person looks at. They are not in the history and not in recipes.
 - Media files stay where they are, and a timeline refers to them. If one is gone, the document does not open, and the message names the file.
-- A command waits 3 seconds for a file to open, because the window waits for the command. After that it fails and says so, and Moray goes on opening the file: the same command works once that is done, for up to 5 minutes. This holds without a window and in recipes too.
+- A command waits 3 seconds for a file to open, because the window waits for the command. After that it fails and says so, and Moray goes on opening the file: the same command works once that is done, for up to 5 minutes. Without a window (`hadal run`, `tide`) nobody waits, so a command waits up to 2 minutes.
 
 `file.export` writes, as the file's extension says:
 

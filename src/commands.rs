@@ -89,6 +89,23 @@ fn maybe(a: &Args, name: &str) -> Option<u64> {
     u64::try_from(a.int(name)).ok()
 }
 
+/// Registers a command for a document that opened. After Hadal started Moray again, Hadal repeats all edits of a
+/// document. If its file does not open then, the first edit has to fail with the reason, or later ones would be
+/// made to an empty timeline.
+fn register_when(
+    r: &mut Commands<Edit>,
+    spec: CommandSpec,
+    check: impl Fn(&Edit) -> Result<(), String> + Send + 'static,
+    run: impl Fn(&mut Edit, &Args) -> Result<(), String> + Send + 'static,
+) {
+    let is_open = |e: &Edit| e.broken.clone().map_or(Ok(()), Err);
+    r.register_when(spec, move |e| is_open(e).and_then(|()| check(e)), move |e, a| is_open(e).and_then(|()| run(e, a)));
+}
+
+fn always(_: &Edit) -> Result<(), String> {
+    Ok(())
+}
+
 fn has_clips(e: &Edit) -> Result<(), String> {
     if e.end() == 0 { Err("this timeline has no clips".into()) } else { Ok(()) }
 }
@@ -129,7 +146,8 @@ pub fn register(r: &mut Commands<Edit>, files: &Arc<Files>) {
     );
 
     let theirs = files.clone();
-    r.register(
+    register_when(
+        r,
         edits("moray.add_clip", "Add clip", "Puts a media file on the timeline, its pictures and its sound as linked clips")
             .param(ParamSpec::required("path", ParamKind::Path, "The video or sound file. It stays where it is"))
             .param(
@@ -143,6 +161,7 @@ pub fn register(r: &mut Commands<Edit>, files: &Arc<Files>) {
                 Value::Bool(true),
                 "Add the sound of a video too, on the A track with the same number",
             )),
+        always,
         move |e, a| {
             let on = e.track(a.text("track"))?;
             let path = PathBuf::from(a.text("path"));
@@ -151,14 +170,16 @@ pub fn register(r: &mut Commands<Edit>, files: &Arc<Files>) {
             e.add(media.into(), on, maybe(a, "at"), a.bool("sound")).map(drop)
         },
     );
-    r.register_when(
+    register_when(
+        r,
         edits("moray.split", "Split clip", "Cuts a clip in two, and the clip it is linked to")
             .param(clip())
             .param(frame("at", "The first frame of the second part")),
         has_clips,
         |e, a| e.split(number(a, "clip"), number(a, "at")),
     );
-    r.register_when(
+    register_when(
+        r,
         edits("moray.trim", "Trim clip", "Moves where a clip begins or ends. What it shows at any other frame stays the same")
             .param(clip())
             .param(maybe_frame("start", PLACES_OR_AS_IS, "Its first frame; -1 for as it is"))
@@ -166,7 +187,8 @@ pub fn register(r: &mut Commands<Edit>, files: &Arc<Files>) {
         has_clips,
         |e, a| e.trim(number(a, "clip"), maybe(a, "start"), maybe(a, "end")),
     );
-    r.register_when(
+    register_when(
+        r,
         edits("moray.move_clip", "Move clip", "Moves a clip and the one it is linked to. Over the end of another clip, the two crossfade")
             .param(clip())
             .param(frame("to", "Its new first frame"))
@@ -185,19 +207,22 @@ pub fn register(r: &mut Commands<Edit>, files: &Arc<Files>) {
             e.shift(number(a, "clip"), number(a, "to"), track)
         },
     );
-    r.register_when(
+    register_when(
+        r,
         edits("moray.remove_clip", "Remove clip", "Takes a clip and the one it is linked to away. The others stay where they are")
             .param(clip()),
         has_clips,
         |e, a| e.remove(number(a, "clip")),
     );
-    r.register_when(
+    register_when(
+        r,
         edits("moray.close_gap", "Close gap", "Moves everything after a gap in all tracks to where the gap begins")
             .param(frame("at", "A frame in the gap")),
         has_clips,
         |e, a| e.close_gap(number(a, "at")),
     );
-    r.register_when(
+    register_when(
+        r,
         edits("moray.crossfade", "Crossfade", "Fades from the clip before into this one, half of it on each side of the cut")
             .param(clip())
             .param(ParamSpec::required(
@@ -208,15 +233,18 @@ pub fn register(r: &mut Commands<Edit>, files: &Arc<Files>) {
         has_clips,
         |e, a| e.set_fade(number(a, "clip"), number(a, "frames")),
     );
-    r.register_when(
+    register_when(
+        r,
         edits("moray.unlink", "Unlink clip", "Lets the pictures and the sound of a clip be edited each by itself").param(clip()),
         has_links,
         |e, a| e.unlink(number(a, "clip")),
     );
     let theirs = files.clone();
-    r.register(
+    register_when(
+        r,
         edits("moray.import_timeline", "Import timeline", "Replaces the timeline with the one in an OpenTimelineIO file")
             .param(ParamSpec::required("path", ParamKind::Path, "The .otio file")),
+        always,
         move |e, a| {
             let path = PathBuf::from(a.text("path"));
             let (files, file) = (theirs.clone(), path.clone());
@@ -231,13 +259,19 @@ pub fn register(r: &mut Commands<Edit>, files: &Arc<Files>) {
         },
     );
 
-    r.register_when(
+    register_when(
+        r,
         views("moray.select_clip", "Select clip", "Picks the clip that buttons and forms work on").param(clip()),
         has_clips,
         |e, a| e.select(number(a, "clip")),
     );
-    r.register(views("moray.go_to", "Go to frame", "Shows a frame of the timeline").param(frame("frame", "Counted from 0")), |e, a| {
-        e.playhead = number(a, "frame").min(MAX_FRAMES - 1);
-        Ok(())
-    });
+    register_when(
+        r,
+        views("moray.go_to", "Go to frame", "Shows a frame of the timeline").param(frame("frame", "Counted from 0")),
+        always,
+        |e, a| {
+            e.playhead = number(a, "frame").min(MAX_FRAMES - 1);
+            Ok(())
+        },
+    );
 }
