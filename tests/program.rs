@@ -127,11 +127,25 @@ fn it_waits_for_slow_files_without_a_window() {
 #[cfg(unix)]
 #[test]
 fn a_document_lost_to_a_slow_file_comes_back_with_an_edit() {
+    lost_and_back(true);
+}
+
+/// Hadal has no edit to repeat that fails.
+#[cfg(unix)]
+#[test]
+fn a_document_without_edits_comes_back_too() {
+    lost_and_back(false);
+}
+
+#[cfg(unix)]
+fn lost_and_back(has_edits: bool) {
     let dir = tempfile::tempdir().unwrap();
     let (mut s, app) = hadal(dir.path(), Limits::default());
     let (one, two) = (film(dir.path(), "one"), film(dir.path(), "two"));
     s.run(&cmd("file.open", &[("path", path(&one))])).unwrap();
-    s.run(&cmd("moray.split", &[("clip", Value::Int(1)), ("at", Value::Int(20))])).unwrap();
+    if has_edits {
+        s.run(&cmd("moray.split", &[("clip", Value::Int(1)), ("at", Value::Int(20))])).unwrap();
+    }
     let shown = s.active_doc().unwrap().shown().summary.clone();
     let away = dir.path().join("away");
     std::fs::rename(&one, &away).unwrap();
@@ -139,7 +153,7 @@ fn a_document_lost_to_a_slow_file_comes_back_with_an_edit() {
     kill(app.pid().unwrap());
     let add = cmd("moray.add_clip", &[("path", path(&two))]);
     let e = s.run(&add).unwrap_err().to_string();
-    assert!(e.contains("could not bring this document back") && e.contains("takes long"), "{e}");
+    assert!(e.contains("takes long") && e.contains("could not bring this document back") == has_edits, "{e}");
     // The disk is fast again. What had waited for it finds no film, and the next edit may still hear that.
     std::fs::write(&one, "").unwrap();
     std::fs::rename(&away, &one).unwrap();

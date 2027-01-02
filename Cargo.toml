@@ -35,10 +35,10 @@ undocumented_unsafe_blocks = "warn"
 # Not `abyss-hadal-core`: an app does without it (hadal ADR-062). One revision for all of them. The URL is
 # spelled exactly like this everywhere: hadal patches it by this text.
 [dependencies]
-abyss-hadal-app = { git = "https://github.com/AbyssinianSystems/hadal", rev = "091e6ef60532a119cfe2c34a2da9b8fac121cc79" }
-abyss-hadal-port-video = { git = "https://github.com/AbyssinianSystems/hadal", rev = "091e6ef60532a119cfe2c34a2da9b8fac121cc79" }
-atomic-file = { git = "https://github.com/AbyssinianSystems/hadal", rev = "091e6ef60532a119cfe2c34a2da9b8fac121cc79" }
-port-harness = { git = "https://github.com/AbyssinianSystems/hadal", rev = "091e6ef60532a119cfe2c34a2da9b8fac121cc79" }
+abyss-hadal-app = { git = "https://github.com/AbyssinianSystems/hadal", rev = "279a1f5a984122272e4c6f551e4769abfe14829c" }
+abyss-hadal-port-video = { git = "https://github.com/AbyssinianSystems/hadal", rev = "279a1f5a984122272e4c6f551e4769abfe14829c" }
+atomic-file = { git = "https://github.com/AbyssinianSystems/hadal", rev = "279a1f5a984122272e4c6f551e4769abfe14829c" }
+port-harness = { git = "https://github.com/AbyssinianSystems/hadal", rev = "279a1f5a984122272e4c6f551e4769abfe14829c" }
 # Timelines as OpenTimelineIO, which is JSON and names files by URL.
 percent-encoding = "2"
 serde_json = "1"
@@ -47,12 +47,12 @@ tracing = { version = "0.1", default-features = false, features = ["std"] }
 
 [dev-dependencies]
 # Hadal around the app: the shell core.
-abyss-hadal-core = { git = "https://github.com/AbyssinianSystems/hadal", rev = "091e6ef60532a119cfe2c34a2da9b8fac121cc79" }
+abyss-hadal-core = { git = "https://github.com/AbyssinianSystems/hadal", rev = "279a1f5a984122272e4c6f551e4769abfe14829c" }
 # What Hadal expects of an app's program.
-abyss-hadal-app-conformance = { git = "https://github.com/AbyssinianSystems/hadal", rev = "091e6ef60532a119cfe2c34a2da9b8fac121cc79" }
+abyss-hadal-app-conformance = { git = "https://github.com/AbyssinianSystems/hadal", rev = "279a1f5a984122272e4c6f551e4769abfe14829c" }
 # The engine in this process, for tests only (hadal `design-engine-ports.md` 3.6), and films to test with.
-abyss-hadal-adapter-video = { git = "https://github.com/AbyssinianSystems/hadal", rev = "091e6ef60532a119cfe2c34a2da9b8fac121cc79" }
-abyss-hadal-port-video-conformance = { git = "https://github.com/AbyssinianSystems/hadal", rev = "091e6ef60532a119cfe2c34a2da9b8fac121cc79" }
+abyss-hadal-adapter-video = { git = "https://github.com/AbyssinianSystems/hadal", rev = "279a1f5a984122272e4c6f551e4769abfe14829c" }
+abyss-hadal-port-video-conformance = { git = "https://github.com/AbyssinianSystems/hadal", rev = "279a1f5a984122272e4c6f551e4769abfe14829c" }
 tempfile = "3"
 
 # As in hadal: these work on every pixel, which takes ten times as long unoptimised.
