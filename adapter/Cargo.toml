@@ -14,6 +14,6 @@ workspace = true
 
 # The revision of the root Cargo.toml.
 [dependencies]
-abyss-hadal-adapter-video = { git = "https://github.com/AbyssinianSystems/hadal", rev = "279a1f5a984122272e4c6f551e4769abfe14829c" }
-abyss-hadal-port-video = { git = "https://github.com/AbyssinianSystems/hadal", rev = "279a1f5a984122272e4c6f551e4769abfe14829c" }
-port-harness = { git = "https://github.com/AbyssinianSystems/hadal", rev = "279a1f5a984122272e4c6f551e4769abfe14829c" }
+abyss-hadal-adapter-video = { git = "https://github.com/AbyssinianSystems/hadal", rev = "e13eb9785e983a86fe33f0709c7c34a49619f763" }
+abyss-hadal-port-video = { git = "https://github.com/AbyssinianSystems/hadal", rev = "e13eb9785e983a86fe33f0709c7c34a49619f763" }
+port-harness = { git = "https://github.com/AbyssinianSystems/hadal", rev = "e13eb9785e983a86fe33f0709c7c34a49619f763" }
