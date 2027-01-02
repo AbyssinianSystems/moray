@@ -5,7 +5,7 @@ version = 4
 [[package]]
 name = "abyss-hadal-adapter-video"
 version = "0.2.0"
-source = "git+https://github.com/AbyssinianSystems/hadal?rev=1dd4414d1926000063060a62b47e42d65641c73e#1dd4414d1926000063060a62b47e42d65641c73e"
+source = "git+https://github.com/AbyssinianSystems/hadal?rev=091e6ef60532a119cfe2c34a2da9b8fac121cc79#091e6ef60532a119cfe2c34a2da9b8fac121cc79"
 dependencies = [
  "abyss-hadal-log",
  "abyss-hadal-port-video",
@@ -16,7 +16,7 @@ dependencies = [
 [[package]]
 name = "abyss-hadal-app"
 version = "0.2.0"
-source = "git+https://github.com/AbyssinianSystems/hadal?rev=1dd4414d1926000063060a62b47e42d65641c73e#1dd4414d1926000063060a62b47e42d65641c73e"
+source = "git+https://github.com/AbyssinianSystems/hadal?rev=091e6ef60532a119cfe2c34a2da9b8fac121cc79#091e6ef60532a119cfe2c34a2da9b8fac121cc79"
 dependencies = [
  "abyss-hadal-port-image",
  "atomic-file",
@@ -35,7 +35,7 @@ dependencies = [
 [[package]]
 name = "abyss-hadal-app-conformance"
 version = "0.2.0"
-source = "git+https://github.com/AbyssinianSystems/hadal?rev=1dd4414d1926000063060a62b47e42d65641c73e#1dd4414d1926000063060a62b47e42d65641c73e"
+source = "git+https://github.com/AbyssinianSystems/hadal?rev=091e6ef60532a119cfe2c34a2da9b8fac121cc79#091e6ef60532a119cfe2c34a2da9b8fac121cc79"
 dependencies = [
  "abyss-hadal-app",
  "gpu-canvas",
@@ -46,7 +46,7 @@ dependencies = [
 [[package]]
 name = "abyss-hadal-core"
 version = "0.2.0"
-source = "git+https://github.com/AbyssinianSystems/hadal?rev=1dd4414d1926000063060a62b47e42d65641c73e#1dd4414d1926000063060a62b47e42d65641c73e"
+source = "git+https://github.com/AbyssinianSystems/hadal?rev=091e6ef60532a119cfe2c34a2da9b8fac121cc79#091e6ef60532a119cfe2c34a2da9b8fac121cc79"
 dependencies = [
  "abyss-hadal-app",
  "abyss-hadal-remora",
@@ -73,7 +73,7 @@ dependencies = [
 [[package]]
 name = "abyss-hadal-log"
 version = "0.2.0"
-source = "git+https://github.com/AbyssinianSystems/hadal?rev=1dd4414d1926000063060a62b47e42d65641c73e#1dd4414d1926000063060a62b47e42d65641c73e"
+source = "git+https://github.com/AbyssinianSystems/hadal?rev=091e6ef60532a119cfe2c34a2da9b8fac121cc79#091e6ef60532a119cfe2c34a2da9b8fac121cc79"
 dependencies = [
  "dirs",
  "tracing",
@@ -104,7 +104,7 @@ dependencies = [
 [[package]]
 name = "abyss-hadal-port-image"
 version = "0.2.0"
-source = "git+https://github.com/AbyssinianSystems/hadal?rev=1dd4414d1926000063060a62b47e42d65641c73e#1dd4414d1926000063060a62b47e42d65641c73e"
+source = "git+https://github.com/AbyssinianSystems/hadal?rev=091e6ef60532a119cfe2c34a2da9b8fac121cc79#091e6ef60532a119cfe2c34a2da9b8fac121cc79"
 dependencies = [
  "atomic-file",
  "port-harness",
@@ -116,7 +116,7 @@ dependencies = [
 [[package]]
 name = "abyss-hadal-port-video"
 version = "0.2.0"
-source = "git+https://github.com/AbyssinianSystems/hadal?rev=1dd4414d1926000063060a62b47e42d65641c73e#1dd4414d1926000063060a62b47e42d65641c73e"
+source = "git+https://github.com/AbyssinianSystems/hadal?rev=091e6ef60532a119cfe2c34a2da9b8fac121cc79#091e6ef60532a119cfe2c34a2da9b8fac121cc79"
 dependencies = [
  "atomic-file",
  "port-harness",
@@ -129,7 +129,7 @@ dependencies = [
 [[package]]
 name = "abyss-hadal-port-video-conformance"
 version = "0.2.0"
-source = "git+https://github.com/AbyssinianSystems/hadal?rev=1dd4414d1926000063060a62b47e42d65641c73e#1dd4414d1926000063060a62b47e42d65641c73e"
+source = "git+https://github.com/AbyssinianSystems/hadal?rev=091e6ef60532a119cfe2c34a2da9b8fac121cc79#091e6ef60532a119cfe2c34a2da9b8fac121cc79"
 dependencies = [
  "abyss-hadal-port-video",
  "port-harness",
@@ -140,7 +140,7 @@ dependencies = [
 [[package]]
 name = "abyss-hadal-remora"
 version = "0.2.0"
-source = "git+https://github.com/AbyssinianSystems/hadal?rev=1dd4414d1926000063060a62b47e42d65641c73e#1dd4414d1926000063060a62b47e42d65641c73e"
+source = "git+https://github.com/AbyssinianSystems/hadal?rev=091e6ef60532a119cfe2c34a2da9b8fac121cc79#091e6ef60532a119cfe2c34a2da9b8fac121cc79"
 dependencies = [
  "atomic-file",
  "globset",
@@ -165,7 +165,7 @@ checksum = "2cb931c189b85683d69a5cfad41d4d418671e1ac413dd209f3f2fc31e3cfd902"
 [[package]]
 name = "atomic-file"
 version = "0.2.0"
-source = "git+https://github.com/AbyssinianSystems/hadal?rev=1dd4414d1926000063060a62b47e42d65641c73e#1dd4414d1926000063060a62b47e42d65641c73e"
+source = "git+https://github.com/AbyssinianSystems/hadal?rev=091e6ef60532a119cfe2c34a2da9b8fac121cc79#091e6ef60532a119cfe2c34a2da9b8fac121cc79"
 dependencies = [
  "tempfile",
 ]
@@ -211,7 +211,7 @@ dependencies = [
 [[package]]
 name = "brush-model"
 version = "0.2.0"
-source = "git+https://github.com/AbyssinianSystems/hadal?rev=1dd4414d1926000063060a62b47e42d65641c73e#1dd4414d1926000063060a62b47e42d65641c73e"
+source = "git+https://github.com/AbyssinianSystems/hadal?rev=091e6ef60532a119cfe2c34a2da9b8fac121cc79#091e6ef60532a119cfe2c34a2da9b8fac121cc79"
 dependencies = [
  "command-registry",
  "postcard-schema",
@@ -313,7 +313,7 @@ dependencies = [
 [[package]]
 name = "colour-convert"
 version = "0.2.0"
-source = "git+https://github.com/AbyssinianSystems/hadal?rev=1dd4414d1926000063060a62b47e42d65641c73e#1dd4414d1926000063060a62b47e42d65641c73e"
+source = "git+https://github.com/AbyssinianSystems/hadal?rev=091e6ef60532a119cfe2c34a2da9b8fac121cc79#091e6ef60532a119cfe2c34a2da9b8fac121cc79"
 dependencies = [
  "moxcms",
 ]
@@ -321,7 +321,7 @@ dependencies = [
 [[package]]
 name = "command-registry"
 version = "0.2.0"
-source = "git+https://github.com/AbyssinianSystems/hadal?rev=1dd4414d1926000063060a62b47e42d65641c73e#1dd4414d1926000063060a62b47e42d65641c73e"
+source = "git+https://github.com/AbyssinianSystems/hadal?rev=091e6ef60532a119cfe2c34a2da9b8fac121cc79#091e6ef60532a119cfe2c34a2da9b8fac121cc79"
 dependencies = [
  "serde",
  "thiserror",
@@ -359,7 +359,7 @@ dependencies = [
 [[package]]
 name = "cpu-pool"
 version = "0.2.0"
-source = "git+https://github.com/AbyssinianSystems/hadal?rev=1dd4414d1926000063060a62b47e42d65641c73e#1dd4414d1926000063060a62b47e42d65641c73e"
+source = "git+https://github.com/AbyssinianSystems/hadal?rev=091e6ef60532a119cfe2c34a2da9b8fac121cc79#091e6ef60532a119cfe2c34a2da9b8fac121cc79"
 
 [[package]]
 name = "cpufeatures"
@@ -455,7 +455,7 @@ dependencies = [
 [[package]]
 name = "dock-layout"
 version = "0.2.0"
-source = "git+https://github.com/AbyssinianSystems/hadal?rev=1dd4414d1926000063060a62b47e42d65641c73e#1dd4414d1926000063060a62b47e42d65641c73e"
+source = "git+https://github.com/AbyssinianSystems/hadal?rev=091e6ef60532a119cfe2c34a2da9b8fac121cc79#091e6ef60532a119cfe2c34a2da9b8fac121cc79"
 dependencies = [
  "serde",
  "thiserror",
@@ -532,7 +532,7 @@ checksum = "77ce24cb58228fbb8aa041425bb1050850ac19177686ea6e0f41a70416f56fdb"
 [[package]]
 name = "font-library"
 version = "0.2.0"
-source = "git+https://github.com/AbyssinianSystems/hadal?rev=1dd4414d1926000063060a62b47e42d65641c73e#1dd4414d1926000063060a62b47e42d65641c73e"
+source = "git+https://github.com/AbyssinianSystems/hadal?rev=091e6ef60532a119cfe2c34a2da9b8fac121cc79#091e6ef60532a119cfe2c34a2da9b8fac121cc79"
 dependencies = [
  "atomic-file",
  "fontdb",
@@ -624,7 +624,7 @@ dependencies = [
 [[package]]
 name = "gpu-canvas"
 version = "0.2.0"
-source = "git+https://github.com/AbyssinianSystems/hadal?rev=1dd4414d1926000063060a62b47e42d65641c73e#1dd4414d1926000063060a62b47e42d65641c73e"
+source = "git+https://github.com/AbyssinianSystems/hadal?rev=091e6ef60532a119cfe2c34a2da9b8fac121cc79#091e6ef60532a119cfe2c34a2da9b8fac121cc79"
 dependencies = [
  "cpu-pool",
 ]
@@ -1023,7 +1023,7 @@ checksum = "f120c8d5021b34abd2f2ffd7ee96687cbcd6c54a3e68d86b6169f4a5cd480ffe"
 [[package]]
 name = "port-harness"
 version = "0.2.0"
-source = "git+https://github.com/AbyssinianSystems/hadal?rev=1dd4414d1926000063060a62b47e42d65641c73e#1dd4414d1926000063060a62b47e42d65641c73e"
+source = "git+https://github.com/AbyssinianSystems/hadal?rev=091e6ef60532a119cfe2c34a2da9b8fac121cc79#091e6ef60532a119cfe2c34a2da9b8fac121cc79"
 dependencies = [
  "atomic-file",
  "dirs",

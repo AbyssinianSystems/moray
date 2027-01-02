@@ -1,18 +1,17 @@
 // SPDX-FileCopyrightText: 2026 Abyssinian Systems
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! Work on files that a command needs, but may not wait for as long as it takes. Hadal's window waits for a
-//! command, and Hadal ends an app that gives no answer for 5 s (`Limits::answer`). A file can take longer than
-//! that: on a disk that has to start, on a network, or one that has to be read through.
+//! Work on files that a command needs, but may not wait for as long as it takes. A file can be on a disk that has
+//! to start, on a network, or one that has to be read through. Hadal says how long a command may wait
+//! ([`FileWait`]): 3 s while its window waits too, and much longer without one.
 
+use abyss_hadal_app::FileWait;
 use std::collections::BTreeMap;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 
-/// How long a command waits. The rest of Hadal's 5 s is for everything else it does.
-const PATIENCE: Duration = Duration::from_secs(3);
 /// How long the result of late work is kept for the next try. After that, the file may have changed.
 const KEPT: Duration = Duration::from_secs(300);
 
@@ -38,7 +37,7 @@ impl<T: Send + 'static> Patience<T> {
     /// The result of `work`. If it takes too long it goes on, and this is an error that says to try again: then
     /// the same work is not done twice.
     pub fn wait(&self, path: &Path, work: impl FnOnce() -> Result<T, String> + Send + 'static) -> Result<T, String> {
-        let until = Instant::now() + PATIENCE;
+        let wait = FileWait::begin();
         let (jobs, changed) = &*self.0;
         let mut now = lock(jobs);
         if !now.contains_key(path) {
@@ -55,7 +54,7 @@ impl<T: Send + 'static> Patience<T> {
             if let Some(Some(_)) = now.get(path) {
                 return now.remove(path).flatten().expect("just seen").1;
             }
-            let left = until.saturating_duration_since(Instant::now());
+            let left = wait.left();
             // Gone: two waited for the same work, and the other has its result.
             if left.is_zero() || !now.contains_key(path) {
                 return Err(format!("{} takes long to open. Moray goes on with it: try again in a moment", path.display()));
